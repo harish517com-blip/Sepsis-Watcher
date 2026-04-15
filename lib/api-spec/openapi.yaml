@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sepsis Early Warning System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: sepsis
+    description: Sepsis prediction and monitoring
 paths:
   /healthz:
     get:
@@ -24,6 +26,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /predict:
+    post:
+      operationId: predictSepsis
+      tags: [sepsis]
+      summary: Predict sepsis risk
+      description: Analyze patient vitals and return risk score with explanation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictRequest"
+      responses:
+        "200":
+          description: Prediction result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictResponse"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /history:
+    get:
+      operationId: getHistory
+      tags: [sepsis]
+      summary: Get patient history
+      description: Returns last 10 patient prediction records
+      responses:
+        "200":
+          description: Patient history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+
+  /history/{id}:
+    delete:
+      operationId: deleteHistoryRecord
+      tags: [sepsis]
+      summary: Delete a history record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+
+  /simulate:
+    get:
+      operationId: getSimulatedVitals
+      tags: [sepsis]
+      summary: Get simulated smartwatch vitals
+      description: Returns randomly generated realistic vitals data for simulation
+      responses:
+        "200":
+          description: Simulated vitals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatedVitals"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [sepsis]
+      summary: Get dashboard statistics
+      description: Returns aggregate stats for the dashboard overview
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +124,208 @@ components:
       required:
         - status
 
+    PredictRequest:
+      type: object
+      properties:
+        heart_rate:
+          type: number
+          description: Heart rate in bpm
+        temperature:
+          type: number
+          description: Body temperature in Celsius
+        bp:
+          type: number
+          description: Systolic blood pressure in mmHg
+        resp_rate:
+          type: number
+          description: Respiratory rate in breaths/min
+        spo2:
+          type: number
+          description: Oxygen saturation percentage
+        lactate:
+          type: number
+          nullable: true
+          description: Lactate level (optional)
+        wbc:
+          type: number
+          nullable: true
+          description: White blood cell count (optional)
+      required:
+        - heart_rate
+        - temperature
+        - bp
+        - resp_rate
+        - spo2
+
+    PredictResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        risk_score:
+          type: number
+          description: Risk score 0-100
+        risk_level:
+          type: string
+          enum: [Low, Medium, High]
+        explanation:
+          type: string
+          description: Human-readable explanation of risk factors
+        factors:
+          type: array
+          items:
+            type: string
+          description: List of contributing risk factors
+        shock_index:
+          type: number
+          description: Shock index HR/BP
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - id
+        - risk_score
+        - risk_level
+        - explanation
+        - factors
+        - shock_index
+        - timestamp
+
+    PatientRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        heart_rate:
+          type: number
+        temperature:
+          type: number
+        bp:
+          type: number
+        resp_rate:
+          type: number
+        spo2:
+          type: number
+        lactate:
+          type: number
+          nullable: true
+        wbc:
+          type: number
+          nullable: true
+        risk_score:
+          type: number
+        risk_level:
+          type: string
+          enum: [Low, Medium, High]
+        explanation:
+          type: string
+        shock_index:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - id
+        - heart_rate
+        - temperature
+        - bp
+        - resp_rate
+        - spo2
+        - risk_score
+        - risk_level
+        - explanation
+        - shock_index
+        - timestamp
+
+    HistoryResponse:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientRecord"
+        total:
+          type: integer
+      required:
+        - records
+        - total
+
+    DeleteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    SimulatedVitals:
+      type: object
+      properties:
+        heart_rate:
+          type: number
+        temperature:
+          type: number
+        bp:
+          type: number
+        resp_rate:
+          type: number
+        spo2:
+          type: number
+        lactate:
+          type: number
+        wbc:
+          type: number
+        device_id:
+          type: string
+        battery:
+          type: integer
+        signal:
+          type: string
+      required:
+        - heart_rate
+        - temperature
+        - bp
+        - resp_rate
+        - spo2
+        - lactate
+        - wbc
+        - device_id
+        - battery
+        - signal
+
+    DashboardStats:
+      type: object
+      properties:
+        total_predictions:
+          type: integer
+        high_risk_count:
+          type: integer
+        medium_risk_count:
+          type: integer
+        low_risk_count:
+          type: integer
+        avg_risk_score:
+          type: number
+        last_prediction_time:
+          type: string
+          nullable: true
+      required:
+        - total_predictions
+        - high_risk_count
+        - medium_risk_count
+        - low_risk_count
+        - avg_risk_score
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+          nullable: true
+      required:
+        - error
